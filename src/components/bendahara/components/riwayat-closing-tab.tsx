@@ -79,9 +79,6 @@ export function RiwayatClosingTab({
   // Hanya tampilkan riwayat tutup buku sah (status === 'closed')
   const validClosingList = useMemo(() => closingList.filter((c) => c.status === 'closed'), [closingList]);
 
-  // Find latest closed closing (only the latest can be reopened to maintain cash balance chain)
-  const latestClosedId = validClosingList.find((c) => c.status === 'closed')?.id;
-
   return (
     <div className="space-y-4">
       <Card>
@@ -125,8 +122,6 @@ export function RiwayatClosingTab({
           ) : (
             <div className="space-y-4">
               {validClosingList.map((closing) => {
-                const isLatestClosed = closing.id === latestClosedId && closing.status === 'closed';
-
                 return (
                   <div
                     key={closing.id}
@@ -174,7 +169,7 @@ export function RiwayatClosingTab({
                           <span>Cetak PDF</span>
                         </Button>
 
-                        {canReopen && isLatestClosed && (
+                        {canReopen && (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -182,7 +177,7 @@ export function RiwayatClosingTab({
                             onClick={() => setReopenTarget(closing)}
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Buka Kembali</span>
+                            <span>Buka Kembali</span>
                           </Button>
                         )}
                       </div>
@@ -284,6 +279,7 @@ export function RiwayatClosingTab({
         onPreviewImage={onPreviewImage}
         userRole={userRole}
         onEditTransaksi={onEditTransaksi}
+        onReopen={canReopen ? setReopenTarget : undefined}
       />
 
       {/* Alert Konfirmasi Reopen */}
@@ -296,7 +292,7 @@ export function RiwayatClosingTab({
             </div>
             <AlertDialogDescription className="text-xs leading-relaxed">
               Anda akan membuka kembali closing <strong>{reopenTarget?.nomor_closing}</strong> ({reopenTarget?.judul}).
-              Seluruh transaksi di dalam closing ini akan dilepaskan status terkuncinya dan kembali menjadi kas aktif berjalan. Tindakan ini hanya boleh dilakukan untuk koreksi pembukuan yang sah.
+              Seluruh rincian transaksi di dalam closing ini akan dikembalikan ke tabel data keuangan (kas berjalan) dan arsip closing ini dihapus dari riwayat. Jika ada closing yang lebih baru, saldo awalnya tidak ikut berubah. Hanya lakukan untuk koreksi pembukuan yang sah.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

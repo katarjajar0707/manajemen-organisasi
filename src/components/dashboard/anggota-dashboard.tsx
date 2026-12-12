@@ -4,34 +4,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Calendar, MessagesSquare, ArrowRight, MessageCircle, User, Clock, MapPin, Building2, Sparkles, Users, Wallet, TrendingUp } from 'lucide-react';
+import { Calendar, ArrowRight, User, MapPin, Building2, Sparkles, Users, Wallet, TrendingUp } from 'lucide-react';
 import { AnggotaFinanceChart } from '@/components/dashboard/anggota-finance-chart';
 import { LogoutButton } from '@/components/common/logout-button';
 import { LoginHistoryPanel } from '@/components/dashboard/login-history-panel';
 import { getLoginHistory } from '@/actions/admin-users';
-import { getDiskusis } from '@/actions/diskusi';
 import { getCachedPublicTransparencyData } from '@/lib/cache/transparansi';
 import { Profile } from '@/types/database';
 
 function formatRupiah(amount: number): string {
   const rounded = Math.round(Number(amount) || 0);
   return `Rp ${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
-}
-
-function formatRelativeTime(dateIso: string): string {
-  try {
-    const difference = Date.now() - new Date(dateIso).getTime();
-    const minutes = Math.floor(difference / 60_000);
-    const hours = Math.floor(difference / 3_600_000);
-    const days = Math.floor(difference / 86_400_000);
-    if (minutes < 1) return 'Baru saja';
-    if (minutes < 60) return `${minutes} menit lalu`;
-    if (hours < 24) return `${hours} jam lalu`;
-    if (days < 7) return `${days} hari lalu`;
-    return new Date(dateIso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-  } catch {
-    return 'Baru saja';
-  }
 }
 
 function getGreeting(): string {
@@ -76,12 +59,6 @@ export function AnggotaDashboardShell({ profile, children }: { profile: Profile;
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <Link href="/diskusi" className="min-w-0">
-              <Button size="sm" variant="outline" className="w-full gap-1.5 bg-background/60 px-2 text-xs sm:w-auto sm:gap-2 sm:px-3">
-                <MessagesSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span>Diskusi</span>
-              </Button>
-            </Link>
             <Link href="/kegiatan" className="min-w-0">
               <Button size="sm" className="w-full gap-1.5 bg-primary px-2 text-xs text-primary-foreground shadow-[0_0_16px_var(--primary-glow)] hover:bg-primary/90 sm:w-auto sm:gap-2 sm:px-3">
                 <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -152,9 +129,7 @@ export function AnggotaDashboardProfile({ profile }: { profile: Profile }) {
 }
 
 const MAX_DASHBOARD_SCHEDULE = 4;
-const MAX_DASHBOARD_DISCUSSIONS = 4;
-
-export function AnggotaDashboardDataSkeleton({ variant }: { variant: 'summary' | 'schedule' | 'discussion' }) {
+export function AnggotaDashboardDataSkeleton({ variant }: { variant: 'summary' | 'schedule' }) {
   if (variant === 'summary') {
     return (
       <div aria-busy="true" aria-live="polite">
@@ -171,36 +146,17 @@ export function AnggotaDashboardDataSkeleton({ variant }: { variant: 'summary' |
     );
   }
 
-  if (variant === 'schedule') {
-    return (
-      <Card aria-busy="true" aria-live="polite" className="border-border/70 shadow-sm lg:col-span-3">
-        <span className="sr-only">Memuat jadwal kegiatan...</span>
-        <CardHeader className="border-b border-border/60 pb-4">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="mt-2 h-3 w-64" />
-        </CardHeader>
-        <CardContent className="space-y-2.5 pt-5">
-          {Array.from({ length: MAX_DASHBOARD_SCHEDULE }).map((_, index) => (
-            <Skeleton key={index} className="h-[66px] sm:h-[62px] rounded-xl" />
-          ))}
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
-    <Card aria-busy="true" aria-live="polite" className="border-border/70 shadow-sm">
-      <span className="sr-only">Memuat diskusi terbaru...</span>
+    <Card aria-busy="true" aria-live="polite" className="border-border/70 shadow-sm lg:col-span-3">
+      <span className="sr-only">Memuat jadwal kegiatan...</span>
       <CardHeader className="border-b border-border/60 pb-4">
         <Skeleton className="h-5 w-48" />
         <Skeleton className="mt-2 h-3 w-64" />
       </CardHeader>
-      <CardContent className="pt-5">
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {Array.from({ length: MAX_DASHBOARD_DISCUSSIONS }).map((_, index) => (
-            <Skeleton key={index} className="h-[78px] sm:h-[74px] rounded-xl" />
-          ))}
-        </div>
+      <CardContent className="space-y-2.5 pt-5">
+        {Array.from({ length: MAX_DASHBOARD_SCHEDULE }).map((_, index) => (
+          <Skeleton key={index} className="h-[66px] sm:h-[62px] rounded-xl" />
+        ))}
       </CardContent>
     </Card>
   );
@@ -281,36 +237,6 @@ export async function AnggotaDashboardSchedule() {
             </div>
           </Link>
         ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-export async function AnggotaDashboardDiscussions() {
-  const diskusis = await getDiskusis();
-  const latestDiskusis = diskusis.slice(0, MAX_DASHBOARD_DISCUSSIONS);
-
-
-  return (
-    <Card className="border-border/70 shadow-sm">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b border-border/60 pb-4">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><MessagesSquare className="h-4 w-4" /></span>Diskusi & Catatan Umum Terbaru</CardTitle>
-          <CardDescription className="pl-10 text-xs">Ikut berpartisipasi dalam diskusi organisasi</CardDescription>
-        </div>
-        <Link href="/diskusi"><Button variant="ghost" size="sm" className="shrink-0 gap-1 text-xs text-primary hover:text-primary">Lihat Semua <ArrowRight className="h-3 w-3" /></Button></Link>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-5">
-        {latestDiskusis.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 py-10 text-center text-muted-foreground"><MessagesSquare className="mx-auto mb-2 h-8 w-8 opacity-40" /><p className="text-sm font-medium text-foreground">Belum ada diskusi terbaru</p><Link href="/diskusi" className="mt-4 inline-block"><Button size="sm" variant="outline" className="gap-2 text-xs"><MessageCircle className="h-3.5 w-3.5" />Mulai Diskusi</Button></Link></div>
-        ) : <div className="grid gap-2.5 sm:grid-cols-2">{latestDiskusis.map((diskusi) => (
-          <Link key={diskusi.id} href={`/diskusi/${diskusi.id}`} className="block group">
-            <div className="space-y-2 rounded-xl border border-border/60 bg-card/60 p-3.5 transition-all hover:border-primary/30 hover:bg-primary/3">
-              <div className="flex items-center justify-between gap-2"><h4 className="font-medium text-sm line-clamp-1 group-hover:text-primary transition-colors">{diskusi.judul}</h4>{diskusi.mentions?.length > 0 && <Badge variant="outline" className="shrink-0 text-[10px] text-primary">@{diskusi.mentions[0].bagianNama}</Badge>}</div>
-              <div className="flex items-center justify-between text-xs text-muted-foreground"><span className="flex items-center gap-1"><Clock className="h-2.5 w-2.5" />{formatRelativeTime(diskusi.createdAt)}</span><span className="flex items-center gap-1 text-[11px]"><MessageCircle className="h-3 w-3" />{diskusi.balasanCount}</span></div>
-            </div>
-          </Link>
-        ))}</div>}
       </CardContent>
     </Card>
   );

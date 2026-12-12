@@ -8,12 +8,10 @@ import {
   Calendar,
   MessagesSquare,
   Package,
-  FileText,
   Archive,
   Wallet,
   ShieldCheck,
   Settings,
-  NotebookPen,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -43,11 +41,6 @@ export const MAIN_NAV_ITEMS: NavItem[] = [
     icon: Wallet,
   },
   {
-    title: 'Catatan',
-    href: '/catatan',
-    icon: NotebookPen,
-  },
-  {
     title: 'Anggota',
     href: '/anggota',
     icon: Users,
@@ -63,19 +56,9 @@ export const MAIN_NAV_ITEMS: NavItem[] = [
     icon: Calendar,
   },
   {
-    title: 'Papan Diskusi',
-    href: '/diskusi',
-    icon: MessagesSquare,
-  },
-  {
     title: 'Inventaris',
     href: '/inventaris',
     icon: Package,
-  },
-  {
-    title: 'Surat',
-    href: '/surat',
-    icon: FileText,
   },
   {
     title: 'Arsip Dokumen',
@@ -120,7 +103,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
 
 export const BOTTOM_NAV_ITEMS = [
   { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { title: 'Diskusi', href: '/diskusi', icon: MessagesSquare },
   { title: 'Kegiatan', href: '/kegiatan', icon: Calendar },
   { title: 'Profil', href: '/profil', icon: User },
+  { title: 'Keuangan', href: '/keuangan', icon: Wallet },
 ];

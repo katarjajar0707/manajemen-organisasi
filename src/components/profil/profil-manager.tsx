@@ -1,20 +1,23 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { AlertCircle, Building2, Camera, CheckCircle2, KeyRound, Loader2, Mail, Phone, Shield, Upload, UserPen, UserRound } from 'lucide-react';
+import { useRef, useState, useTransition } from 'react';
+import { AlertCircle, Building2, Camera, CheckCircle2, ImageUp, KeyRound, Loader2, Mail, Phone, Shield, UserPen, UserRound, Eye, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Textarea } from '@/components/ui/textarea';
-import { changePassword, updateAvatar, updateMyProfile } from '@/actions/profil';
+import { changePassword, removeAvatar, updateAvatar, updateMyProfile } from '@/actions/profil';
 import { LogoutButton } from '@/components/common/logout-button';
 import { ThemeToggle } from '@/components/common/theme-toggle';
 import { ColorThemeSwitcher } from '@/components/common/color-theme-switcher';
 import { convertHeicToJpeg } from '@/lib/client-image';
+import { PreviewImage } from '@/components/common/preview-image';
 import { cn, isImageFile } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { useRouter } from 'next/navigation';
@@ -51,6 +54,9 @@ export function ProfilManager({ profile }: { profile: ProfileData }) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.foto_url);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isAvatarDialogOpen, setIsAvatarDialogOpen] = useState(false);
+  const [isAvatarViewOpen, setIsAvatarViewOpen] = useState(false);
+  const [isRemoveAvatarOpen, setIsRemoveAvatarOpen] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [editNama, setEditNama] = useState(profile.nama);
@@ -69,6 +75,7 @@ export function ProfilManager({ profile }: { profile: ProfileData }) {
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file || !isImageFile(file)) return;
     setIsAvatarDialogOpen(false);
 
@@ -102,6 +109,23 @@ export function ProfilManager({ profile }: { profile: ProfileData }) {
       } catch {
         showFeedback('error', 'File HEIC tidak dapat dikonversi menjadi JPG.');
       }
+    });
+  };
+
+  const handleRemoveAvatar = () => {
+    setIsRemoveAvatarOpen(false);
+    setIsAvatarDialogOpen(false);
+
+    startTransition(async () => {
+      const result = await removeAvatar();
+      if (result?.error) return showFeedback('error', result.error);
+
+      setAvatarUrl(null);
+      setStoreAvatarUrl(null);
+      setCurrentProfile((current) => ({ ...current, foto_url: null }));
+      window.dispatchEvent(new CustomEvent('user-avatar-updated', { detail: { url: null } }));
+      router.refresh();
+      showFeedback('success', 'Foto profil berhasil dihapus.');
     });
   };
 
@@ -174,8 +198,10 @@ export function ProfilManager({ profile }: { profile: ProfileData }) {
         <CardContent className="p-4 sm:p-5">
           <div className="flex items-start gap-4 text-left sm:gap-5">
             <div className="relative shrink-0">
-              <Avatar className="h-20 w-20 border-2 border-primary/25 shadow-sm sm:h-24 sm:w-24"><AvatarImage src={avatarUrl || undefined} alt={`Foto profil ${currentProfile.nama}`} /><AvatarFallback className="bg-primary/10 text-xl font-bold text-primary sm:text-2xl">{getInitials(currentProfile.nama)}</AvatarFallback></Avatar>
-              <button type="button" onClick={() => setIsAvatarDialogOpen(true)} disabled={isPending} className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Ubah foto profil">{isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}</button>
+              <button type="button" onClick={() => setIsAvatarDialogOpen(true)} disabled={isPending} className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Kelola foto profil">
+                <Avatar className="h-20 w-20 border-2 border-primary/25 shadow-sm sm:h-24 sm:w-24"><AvatarImage src={avatarUrl || undefined} alt={`Foto profil ${currentProfile.nama}`} /><AvatarFallback className="bg-primary/10 text-xl font-bold text-primary sm:text-2xl">{getInitials(currentProfile.nama)}</AvatarFallback></Avatar>
+              </button>
+              <button type="button" onClick={() => setIsAvatarDialogOpen(true)} disabled={isPending} className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Kelola foto profil">{isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}</button>
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h2 className="truncate text-lg font-bold sm:text-xl">{currentProfile.nama}</h2><p className="text-xs text-muted-foreground sm:text-sm">@{currentProfile.username}</p></div><Badge variant={currentProfile.role === 'admin' ? 'default' : currentProfile.role === 'ketua' ? 'destructive' : 'secondary'} className="w-fit gap-1 px-2 py-0.5 text-[11px]"><Shield className="h-3 w-3" />{roleLabel}</Badge></div>
@@ -244,11 +270,54 @@ export function ProfilManager({ profile }: { profile: ProfileData }) {
 
       <LanyardCardUpload userId={currentProfile.id} />
 
-      <Dialog open={isAvatarDialogOpen} onOpenChange={setIsAvatarDialogOpen}><DialogContent className="w-[calc(100vw-2rem)] max-w-sm"><DialogHeader><DialogTitle>Ubah foto profil</DialogTitle><DialogDescription>Gunakan gambar JPG, PNG, WebP, atau HEIC dengan ukuran maksimal 10MB.</DialogDescription></DialogHeader><label htmlFor="profile-avatar-upload" className="flex min-h-20 cursor-pointer items-center gap-3 rounded-lg border border-dashed border-primary/30 px-4 text-sm font-medium transition-colors hover:bg-muted"><Upload className="h-5 w-5 text-primary" />Pilih foto dari perangkat</label><input id="profile-avatar-upload" type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={handleAvatarChange} disabled={isPending} /></DialogContent></Dialog>
+      <input ref={avatarInputRef} type="file" accept="image/*,.heic,.heif" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={handleAvatarChange} disabled={isPending} />
+
+      <Dialog open={isAvatarDialogOpen} onOpenChange={setIsAvatarDialogOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Foto profil</DialogTitle>
+            <DialogDescription>Gunakan gambar JPG, PNG, WebP, atau HEIC dengan ukuran maksimal 10MB.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <Button type="button" variant="outline" className="h-11 justify-start gap-3" disabled={!avatarUrl || isPending} onClick={() => { setIsAvatarDialogOpen(false); setIsAvatarViewOpen(true); }}>
+              <Eye className="h-4 w-4 text-primary" />Lihat foto
+            </Button>
+            <Button type="button" variant="outline" className="h-11 justify-start gap-3" disabled={isPending} onClick={() => avatarInputRef.current?.click()}>
+              <ImageUp className="h-4 w-4 text-primary" />Ubah foto profil
+            </Button>
+            <Button type="button" variant="outline" className="h-11 justify-start gap-3 text-destructive hover:text-destructive" disabled={!avatarUrl || isPending} onClick={() => setIsRemoveAvatarOpen(true)}>
+              <Trash2 className="h-4 w-4" />Hapus foto profil
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAvatarViewOpen} onOpenChange={setIsAvatarViewOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Foto profil</DialogTitle>
+            <DialogDescription>{currentProfile.nama}</DialogDescription>
+          </DialogHeader>
+          {avatarUrl && <PreviewImage src={avatarUrl} alt={`Foto profil ${currentProfile.nama}`} className="max-h-[70vh] w-full rounded-lg object-contain" />}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={isRemoveAvatarOpen} onOpenChange={setIsRemoveAvatarOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus foto profil?</AlertDialogTitle>
+            <AlertDialogDescription>Foto akan dihapus dan diganti inisial nama Anda. Tindakan ini tidak dapat dibatalkan.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRemoveAvatar} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Hapus</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}><DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto"><DialogHeader><DialogTitle>Edit profil</DialogTitle><DialogDescription>Perbarui informasi pribadi yang ditampilkan di akun Anda.</DialogDescription></DialogHeader><form onSubmit={handleSaveProfile} className="space-y-4">{formError && <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}<div className="space-y-1.5"><Label htmlFor="profile-name">Nama lengkap</Label><Input id="profile-name" value={editNama} onChange={(event) => setEditNama(event.target.value)} required /></div><div className="space-y-1.5"><Label htmlFor="profile-username">Username</Label><div className="relative"><span className="absolute left-3 top-2.5 text-sm text-muted-foreground">@</span><Input id="profile-username" value={editUsername} onChange={(event) => setEditUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))} className="pl-7" required /></div></div><div className="space-y-1.5"><Label htmlFor="profile-whatsapp">Nomor WhatsApp</Label><Input id="profile-whatsapp" value={editNomorWa} onChange={(event) => setEditNomorWa(event.target.value)} placeholder="081234567890" /></div><div className="space-y-1.5"><Label htmlFor="profile-bio">Bio singkat</Label><Textarea id="profile-bio" value={editBio} onChange={(event) => setEditBio(event.target.value)} maxLength={200} rows={3} placeholder="Ceritakan peran Anda di organisasi" /></div><DialogFooter className="gap-2 sm:gap-0"><Button type="button" variant="outline" onClick={() => setIsEditProfileOpen(false)} disabled={isPending}>Batal</Button><Button type="submit" loading={isPending}>Simpan Perubahan</Button></DialogFooter></form></DialogContent></Dialog>
 
-      <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}><DialogContent className="w-[calc(100vw-2rem)] max-w-sm"><DialogHeader><DialogTitle>Ganti password</DialogTitle><DialogDescription>Gunakan setidaknya 6 karakter untuk kata sandi baru Anda.</DialogDescription></DialogHeader><div className="space-y-4">{formError && <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}<div className="space-y-1.5"><Label htmlFor="new-password">Password baru</Label><Input id="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="confirm-password">Konfirmasi password</Label><Input id="confirm-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></div></div><DialogFooter className="gap-2 sm:gap-0"><Button variant="outline" onClick={() => setIsPasswordDialogOpen(false)} disabled={isPending}>Batal</Button><Button onClick={handleChangePassword} loading={isPending}>Ubah Password</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}><DialogContent className="w-[calc(100vw-2rem)] max-w-sm"><DialogHeader><DialogTitle>Ganti password</DialogTitle><DialogDescription>Gunakan setidaknya 6 karakter untuk kata sandi baru Anda.</DialogDescription></DialogHeader><div className="space-y-4">{formError && <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}<div className="space-y-1.5"><Label htmlFor="new-password">Password baru</Label><PasswordInput id="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="confirm-password">Konfirmasi password</Label><PasswordInput id="confirm-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></div></div><DialogFooter className="gap-2 sm:gap-0"><Button variant="outline" onClick={() => setIsPasswordDialogOpen(false)} disabled={isPending}>Batal</Button><Button onClick={handleChangePassword} loading={isPending}>Ubah Password</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }

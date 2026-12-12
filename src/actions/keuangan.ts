@@ -36,13 +36,15 @@ export interface KegiatanOption {
   judul: string;
   target_rab: number;
   tanggal_mulai: string;
+  tanggal_selesai: string | null;
+  created_at: string;
 }
 
 export async function getKegiatanOptions(): Promise<KegiatanOption[]> {
   const supabase = await createClient();
   const { data: kegiatans, error } = await supabase
     .from('kalender_kegiatan')
-    .select('id, judul, target_rab, tanggal_mulai')
+    .select('id, judul, target_rab, tanggal_mulai, tanggal_selesai, created_at')
     .order('tanggal_mulai', { ascending: false });
 
   if (error) {
@@ -55,6 +57,8 @@ export async function getKegiatanOptions(): Promise<KegiatanOption[]> {
     judul: k.judul,
     target_rab: Number(k.target_rab) || 0,
     tanggal_mulai: k.tanggal_mulai,
+    tanggal_selesai: k.tanggal_selesai ?? null,
+    created_at: k.created_at,
   }));
 }
 
@@ -942,7 +946,7 @@ export async function getClosingDetail(
 }
 
 /**
- * Membuka kembali (reopen) closing kas terakhir (khusus role Admin atau Ketua)
+ * Membuka kembali (reopen) closing kas mana pun; transaksinya kembali ke kas berjalan (khusus role Admin atau Ketua)
  */
 export async function reopenClosingKeuangan(
   closingId: string,
@@ -959,19 +963,17 @@ export async function reopenClosingKeuangan(
 
     const adminSupabase = await createAdminClient();
 
-    // Pastikan closing ini adalah closing terakhir yang aktif
-    const { data: latestClosing } = await adminSupabase
+    // Pastikan closing ada, milik bagian ini, dan masih berstatus closed
+    const { data: target } = await adminSupabase
       .from('closing_keuangan')
-      .select('id, nomor_closing, status')
+      .select('id')
+      .eq('id', closingId)
       .eq('bagian_id', bagian.id)
       .eq('status', 'closed')
-      .order('tanggal_closing', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(1)
       .maybeSingle();
 
-    if (!latestClosing || latestClosing.id !== closingId) {
-      return { error: 'Hanya periode closing terakhir yang dapat dibuka kembali untuk menjaga urutan saldo.' };
+    if (!target) {
+      return { error: 'Data closing tidak ditemukan atau sudah dibuka kembali.' };
     }
 
     // Lepas relasi closing_id pada transaksi

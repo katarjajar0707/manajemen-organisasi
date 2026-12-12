@@ -50,7 +50,7 @@ const nextConfig: NextConfig = {
   turbopack: {},
   experimental: {
     staleTimes: {
-      dynamic: 30,
+      dynamic: 300,
       static: 300,
     },
     serverActions: {

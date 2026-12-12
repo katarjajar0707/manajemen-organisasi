@@ -7,19 +7,15 @@ import {
   Users,
   Calendar,
   Megaphone,
-  MessagesSquare,
   ArrowRight,
   TrendingUp,
   PlusCircle,
-  MessageCircle,
-  Clock,
   MapPin,
 } from "lucide-react";
 import { LogoutButton } from "@/components/common/logout-button";
 import { DashboardAnnouncementBanner } from "@/components/dashboard/dashboard-announcement-banner";
 import { LoginHistoryPanel, type LoginHistoryItem } from "@/components/dashboard/login-history-panel";
 import { PengumumanItem } from "@/actions/pengumuman";
-import { DiskusiItem } from "@/actions/diskusi";
 import { PublicTransparencyData } from "@/actions/transparansi";
 import type { PengaturanSistemData } from "@/actions/pengaturan";
 import { Profile } from "@/types/database";
@@ -28,7 +24,6 @@ interface KetuaDashboardProps {
   profile: Profile;
   summaryData: PublicTransparencyData;
   announcements: PengumumanItem[];
-  diskusis: DiskusiItem[];
   settings?: PengaturanSistemData;
   loginHistory?: LoginHistoryItem[];
 }
@@ -39,33 +34,13 @@ function formatRupiah(amount: number): string {
   return `Rp ${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 }
 
-function formatRelativeTime(dateIso: string): string {
-  try {
-    const date = new Date(dateIso);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMinutes = Math.floor(diffMs / (1000 * 60));
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (diffMinutes < 1) return "Baru saja";
-    if (diffMinutes < 60) return `${diffMinutes} menit lalu`;
-    if (diffHours < 24) return `${diffHours} jam lalu`;
-    if (diffDays < 7) return `${diffDays} hari lalu`;
-    return date.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-  } catch {
-    return "Baru saja";
-  }
-}
-
 export function KetuaDashboard({
   profile,
   summaryData,
   announcements,
-  diskusis,
   settings,
   loginHistory,
 }: KetuaDashboardProps) {
-  const latestDiskusis = diskusis.slice(0, 4);
   const kegiatanMendatang = summaryData.kegiatan.jadwalMendatang.slice(0, 5);
   const orgName = settings?.profil.nama || "Karang Taruna";
   const orgWilayah = [settings?.profil.unitWilayah, settings?.profil.kelurahan].filter(Boolean).join(" · ");
@@ -272,30 +247,6 @@ export function KetuaDashboard({
 
         {/* Akses Cepat Bagian + Pengguna */}
         <div className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <TrendingUp className="h-4 w-4 text-sky-600" />
-                  Catatan Internal
-                </CardTitle>
-                <CardDescription className="text-xs">Notula dan koordinasi untuk bagian Anda</CardDescription>
-              </div>
-              <Link href="/catatan">
-                <Button variant="ghost" size="sm" className="gap-1 text-xs">
-                  Buka <ArrowRight className="h-3 w-3" />
-                </Button>
-              </Link>
-            </CardHeader>
-            <CardContent>
-              <Link href="/catatan" className="block">
-                <Button variant="outline" size="sm" className="w-full gap-2 text-xs">
-                  Buka Catatan Bagian <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
           {/* Manajemen Pengguna Shortcut */}
           <Card>
             <CardHeader className="pb-3">
@@ -324,63 +275,6 @@ export function KetuaDashboard({
           </Card>
         </div>
       </div>
-
-      {/* ── Diskusi Terbaru ── */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MessagesSquare className="h-4 w-4 text-sky-600" />
-              Diskusi & Catatan Umum Terbaru
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Papan komunikasi terbuka antar-bagian
-            </CardDescription>
-          </div>
-          <Link href="/diskusi">
-            <Button variant="ghost" size="sm" className="gap-1 text-xs">
-              Lihat Semua <ArrowRight className="h-3 w-3" />
-            </Button>
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {latestDiskusis.length === 0 ? (
-            <div className="text-center py-6 text-muted-foreground">
-              <MessagesSquare className="h-8 w-8 mx-auto mb-2 opacity-30" />
-              <p className="text-xs">Belum ada diskusi atau catatan umum.</p>
-            </div>
-          ) : (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {latestDiskusis.map((disc) => (
-                <Link key={disc.id} href={`/diskusi/${disc.id}`} className="block group">
-                  <div className="p-3 rounded-lg border bg-card hover:bg-muted/40 transition-colors space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-medium text-sm line-clamp-1 group-hover:text-primary transition-colors">
-                        {disc.judul}
-                      </h4>
-                      {disc.mentions && disc.mentions.length > 0 && (
-                        <Badge variant="outline" className="text-primary text-[10px] shrink-0">
-                          @{disc.mentions[0].bagianNama}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-2.5 w-2.5" />
-                        {formatRelativeTime(disc.createdAt)}
-                      </span>
-                      <span className="flex items-center gap-1 text-[11px]">
-                        <MessageCircle className="h-3 w-3" />
-                        {disc.balasanCount}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {/* ── Riwayat Login Pengguna ── */}
       <LoginHistoryPanel items={loginHistory || []} />

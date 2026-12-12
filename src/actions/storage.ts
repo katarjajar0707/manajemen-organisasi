@@ -98,3 +98,65 @@ export async function deleteLampiranByUrl(url: string | null | undefined): Promi
     return { error: err instanceof Error ? err.message : 'Gagal menghapus lampiran lama.' };
   }
 }
+
+const AVATAR_BUCKET = 'avatar';
+
+/**
+ * Upload foto profil ke bucket 'avatar' pada folder milik user (<userId>/<timestamp>.<ext>).
+ * Bucket dibuat lewat migrasi 025_bucket_avatar.sql.
+ */
+export async function uploadAvatar(file: File, userId: string): Promise<{ url?: string; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user || user.id !== userId) {
+      return { error: 'Anda harus login untuk mengunggah foto profil.' };
+    }
+
+    const fileExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const filePath = `${userId}/${Date.now()}.${fileExt}`;
+
+    const adminSupabase = await createAdminClient();
+    const { error } = await adminSupabase.storage.from(AVATAR_BUCKET).upload(filePath, file, {
+      cacheControl: '3600',
+      contentType: file.type || undefined,
+      upsert: false,
+    });
+    if (error) {
+      console.error('Supabase storage error (avatar):', error);
+      return { error: `Gagal upload foto profil: ${error.message}` };
+    }
+
+    const {
+      data: { publicUrl },
+    } = adminSupabase.storage.from(AVATAR_BUCKET).getPublicUrl(filePath);
+    return { url: publicUrl };
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Terjadi kesalahan internal saat mengunggah foto profil.' };
+  }
+}
+
+/**
+ * Hapus foto profil lama berdasarkan URL publiknya. URL lama yang masih berada
+ * di bucket 'lampiran' diteruskan ke deleteLampiranByUrl.
+ */
+export async function deleteAvatarByUrl(url: string | null | undefined): Promise<{ error?: string }> {
+  if (!url) return {};
+
+  const marker = `/storage/v1/object/public/${AVATAR_BUCKET}/`;
+  const markerIndex = url.indexOf(marker);
+  if (markerIndex === -1) return deleteLampiranByUrl(url);
+
+  const filePath = decodeURIComponent(url.slice(markerIndex + marker.length).split('?')[0]);
+  if (!filePath) return {};
+
+  try {
+    const adminSupabase = await createAdminClient();
+    const { error } = await adminSupabase.storage.from(AVATAR_BUCKET).remove([filePath]);
+    return error ? { error: error.message } : {};
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Gagal menghapus foto profil lama.' };
+  }
+}

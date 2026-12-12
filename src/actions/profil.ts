@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { uploadLampiran } from './storage';
+import { deleteAvatarByUrl, uploadAvatar } from './storage';
 import { revalidatePath } from 'next/cache';
 import { syncProfilesToAnggota } from '@/lib/sync-anggota';
 import { isImageFile } from '@/lib/utils';
@@ -187,7 +187,7 @@ export async function updateProfile(formData: FormData) {
 }
 
 /**
- * Upload foto profil ke Supabase Storage bucket "lampiran" subfolder "avatar",
+ * Upload foto profil ke Supabase Storage bucket "avatar",
  * lalu simpan URL-nya ke kolom foto_url di tabel profiles.
  */
 export async function updateAvatar(formData: FormData) {
@@ -214,7 +214,9 @@ export async function updateAvatar(formData: FormData) {
     } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthenticated' };
 
-    const uploadRes = await uploadLampiran(file, `avatar/${user.id}`);
+    const { data: previous } = await supabase.from('profiles').select('foto_url').eq('id', user.id).maybeSingle();
+
+    const uploadRes = await uploadAvatar(file, user.id);
     if (uploadRes.error) {
       return { error: uploadRes.error };
     }
@@ -224,8 +226,12 @@ export async function updateAvatar(formData: FormData) {
 
     if (error) {
       console.error('Failed to save avatar URL to DB:', error);
+      await deleteAvatarByUrl(uploadRes.url);
       return { error: 'Gagal menyimpan foto profil ke database.' };
     }
+
+    // Foto sebelumnya sudah tidak dipakai
+    await deleteAvatarByUrl(previous?.foto_url);
 
     // Sinkronkan juga ke tabel anggota jika user sudah terdaftar
     await supabase.from('anggota').update({ foto_url: uploadRes.url }).eq('id', user.id);
@@ -250,6 +256,8 @@ export async function removeAvatar() {
     } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthenticated' };
 
+    const { data: previous } = await supabase.from('profiles').select('foto_url').eq('id', user.id).maybeSingle();
+
     const { error } = await supabase.from('profiles').update({ foto_url: null }).eq('id', user.id);
     if (error) {
       console.error('Failed to remove avatar URL from DB:', error);
@@ -261,6 +269,8 @@ export async function removeAvatar() {
       console.error('Failed to remove avatar URL from anggota:', anggotaError);
       return { error: 'Foto profil terhapus, tetapi gagal menyinkronkan data anggota.' };
     }
+
+    await deleteAvatarByUrl(previous?.foto_url);
 
     revalidatePath('/profil');
     revalidatePath('/anggota');

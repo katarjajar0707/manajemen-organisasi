@@ -8,6 +8,7 @@ import { getCachedPengaturanSistem } from '@/lib/cache/pengaturan';
 import { getNotifikasi, getUnreadNotificationCount } from '@/actions/notifikasi';
 import { AdminQueryProvider } from '@/providers/admin-query-provider';
 import { UserPresenceTracker } from '@/components/common/user-presence-tracker';
+import { AdminScrollRestoration } from '@/components/common/admin-scroll-restoration';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <AdminQueryProvider>
       <UserPresenceTracker />
+      <AdminScrollRestoration />
       {/* Fullscreen container — no overflow at root level */}
       <div className="h-screen min-h-0 flex overflow-hidden bg-background">
         {/* The shell is interactive immediately; session-backed chrome streams in separately. */}

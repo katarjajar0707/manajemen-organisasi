@@ -5,13 +5,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Wallet, Users, Calendar, Megaphone, MessagesSquare, ArrowRight, TrendingUp, TrendingDown, MessageCircle, ShieldCheck, Settings, Building2, Activity, BarChart3, UserCheck, Clock, Sparkles } from 'lucide-react';
+import { Wallet, Users, Calendar, Megaphone, ArrowRight, TrendingUp, TrendingDown, ShieldCheck, Settings, Building2, Activity, BarChart3, UserCheck, Clock, Sparkles } from 'lucide-react';
 import { LogoutButton } from '@/components/common/logout-button';
 import { DashboardAnnouncementBanner } from '@/components/dashboard/dashboard-announcement-banner';
 import { PublicTransparencyData } from '@/actions/transparansi';
 import type { PengaturanSistemData } from '@/actions/pengaturan';
 import { Profile } from '@/types/database';
-import { getDiskusis, DiskusiItem } from '@/actions/diskusi';
 import { getPengumumanList, PengumumanItem } from '@/actions/pengumuman';
 import { getUsers } from '@/actions/admin-users';
 import { getLoginHistory } from '@/actions/admin-users';
@@ -24,7 +23,6 @@ interface AdminDashboardProps {
   profile: Profile;
   summaryData: PublicTransparencyData;
   announcements: PengumumanItem[];
-  diskusis: DiskusiItem[];
   totalUsers: number;
   totalBagian: number;
   settings?: PengaturanSistemData;
@@ -33,24 +31,6 @@ interface AdminDashboardProps {
 function formatRupiah(amount: number): string {
   const rounded = Math.round(Number(amount) || 0);
   return `Rp ${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
-}
-
-function formatRelativeTime(dateIso: string): string {
-  try {
-    const date = new Date(dateIso);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMinutes = Math.floor(diffMs / (1000 * 60));
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (diffMinutes < 1) return 'Baru saja';
-    if (diffMinutes < 60) return `${diffMinutes} menit lalu`;
-    if (diffHours < 24) return `${diffHours} jam lalu`;
-    if (diffDays < 7) return `${diffDays} hari lalu`;
-    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-  } catch {
-    return 'Baru saja';
-  }
 }
 
 const ADMIN_QUICK_ACTIONS = [
@@ -83,8 +63,7 @@ const ADMIN_QUICK_ACTIONS = [
   },
 ];
 
-export function AdminDashboard({ profile, summaryData, announcements, diskusis, totalUsers, totalBagian, settings }: AdminDashboardProps) {
-  const latestDiskusis = diskusis.slice(0, 4);
+export function AdminDashboard({ profile, summaryData, announcements, totalUsers, totalBagian, settings }: AdminDashboardProps) {
   const orgName = settings?.profil.nama || 'Karang Taruna';
   const orgWilayah = [settings?.profil.unitWilayah, settings?.profil.kelurahan].filter(Boolean).join(' · ');
   const saldoPersen = summaryData.keuangan.totalMasuk > 0 ? Math.round(((summaryData.keuangan.totalMasuk - summaryData.keuangan.totalKeluar) / summaryData.keuangan.totalMasuk) * 100) : 0;
@@ -313,10 +292,10 @@ export function AdminDashboard({ profile, summaryData, announcements, diskusis, 
         </CardContent>
       </Card>
 
-      {/* ── Grid: Keuangan + Aktivitas ── */}
-      <div className="grid gap-6 lg:grid-cols-5">
+      {/* ── Keuangan ── */}
+      <div className="grid gap-6">
         {/* Ringkasan Keuangan */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="flex items-center gap-2">
@@ -379,68 +358,6 @@ export function AdminDashboard({ profile, summaryData, announcements, diskusis, 
                 <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs">
                   <TrendingDown className="h-3.5 w-3.5 text-rose-500" />
                   Catat Keluar
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Aktivitas Sistem Terkini */}
-        <Card className="lg:col-span-3">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-violet-600" />
-                Aktivitas Sistem Terkini
-              </CardTitle>
-              <CardDescription>Diskusi & catatan umum terbaru</CardDescription>
-            </div>
-            <Link href="/diskusi">
-              <Button variant="ghost" size="sm" className="gap-1 text-xs">
-                Semua <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {latestDiskusis.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <MessagesSquare className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                <p className="text-xs">Belum ada diskusi atau catatan umum.</p>
-              </div>
-            ) : (
-              latestDiskusis.map((disc) => (
-                <Link key={disc.id} href={`/diskusi/${disc.id}`} className="block group">
-                  <div className="flex items-start gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 transition-colors">
-                    <div className="rounded-full bg-violet-100 dark:bg-violet-900/30 p-1.5 shrink-0 mt-0.5">
-                      <MessageCircle className="h-3 w-3 text-violet-600" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-sm line-clamp-1 group-hover:text-primary transition-colors">{disc.judul}</p>
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground flex-wrap">
-                        <span>{disc.authorName}</span>
-                        <span>·</span>
-                        <span>{disc.bagianPembuatNama}</span>
-                        <span>·</span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-2.5 w-2.5" />
-                          {formatRelativeTime(disc.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground shrink-0">
-                      <MessageCircle className="h-3 w-3" />
-                      {disc.balasanCount}
-                    </div>
-                  </div>
-                </Link>
-              ))
-            )}
-
-            <div className="pt-1">
-              <Link href="/diskusi">
-                <Button variant="outline" size="sm" className="w-full gap-2 text-xs">
-                  <MessagesSquare className="h-3.5 w-3.5" />
-                  Buka Papan Diskusi
                 </Button>
               </Link>
             </div>
@@ -683,7 +600,7 @@ export async function AdminDashboardFinance() {
   const summaryData = await getCachedPublicTransparencyData();
   const saldoPersen = summaryData.keuangan.totalMasuk > 0 ? Math.round(((summaryData.keuangan.totalMasuk - summaryData.keuangan.totalKeluar) / summaryData.keuangan.totalMasuk) * 100) : 0;
   return (
-    <Card className="lg:col-span-2">
+    <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
           <CardTitle className="flex items-center gap-2">
@@ -717,45 +634,6 @@ export async function AdminDashboardFinance() {
         <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
           <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(saldoPersen, 100)}%` }} />
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-export async function AdminDashboardActivity() {
-  const diskusis = await getDiskusis();
-  return (
-    <Card className="lg:col-span-3">
-      <CardHeader className="flex flex-row items-center justify-between pb-3">
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-violet-600" />
-            Aktivitas Sistem Terkini
-          </CardTitle>
-          <CardDescription>Diskusi & catatan umum terbaru</CardDescription>
-        </div>
-        <Link href="/diskusi">
-          <Button variant="ghost" size="sm" className="gap-1 text-xs">
-            Semua <ArrowRight className="h-3 w-3" />
-          </Button>
-        </Link>
-      </CardHeader>
-      <CardContent className="space-y-2.5">
-        {diskusis.slice(0, 4).map((disc) => (
-          <Link key={disc.id} href={`/diskusi/${disc.id}`} className="block">
-            <div className="flex items-start gap-3 p-3 rounded-lg border bg-card">
-              <MessageCircle className="h-4 w-4 text-violet-600" />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-sm line-clamp-1">{disc.judul}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {disc.authorName} · {formatRelativeTime(disc.createdAt)}
-                </p>
-              </div>
-              <span className="text-[11px] text-muted-foreground">{disc.balasanCount}</span>
-            </div>
-          </Link>
-        ))}
-        {diskusis.length === 0 && <p className="text-center py-8 text-xs text-muted-foreground">Belum ada diskusi atau catatan umum.</p>}
       </CardContent>
     </Card>
   );

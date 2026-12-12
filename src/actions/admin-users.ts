@@ -288,17 +288,23 @@ export async function updateUser(userId: string, formData: FormData) {
   const kontak = (formData.get('kontak') as string)?.trim();
   const rt_rw = (formData.get('rt_rw') as string)?.trim();
   const jabatan = (formData.get('jabatan') as string)?.trim();
+  const newPassword = (formData.get('newPassword') as string) || '';
+
+  if (newPassword && newPassword.length < 6) {
+    return { error: 'Password baru minimal 6 karakter.' };
+  }
 
   try {
     const supabase = await createAdminClient();
 
-    // Update email via auth admin API if provided
-    if (email) {
+    // Update email dan/atau password via auth admin API bila diisi
+    if (email || newPassword) {
       const { error: authError } = await supabase.auth.admin.updateUserById(userId, {
-        email,
+        ...(email ? { email } : {}),
+        ...(newPassword ? { password: newPassword } : {}),
       });
       if (authError) {
-        return { error: 'Gagal mengupdate email: ' + authError.message };
+        return { error: 'Gagal mengupdate akun: ' + authError.message };
       }
     }
 

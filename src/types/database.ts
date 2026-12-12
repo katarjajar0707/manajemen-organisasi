@@ -20,19 +20,6 @@ export interface Profile {
   bagian?: Bagian | null;
 }
 
-export interface Catatan {
-  id: string;
-  bagian_id: string;
-  judul: string;
-  isi: string;
-  tanggal: string;
-  lampiran_url?: string | null;
-  dibuat_oleh: string;
-  created_at: string;
-  deleted_at?: string | null;
-  author?: Profile;
-}
-
 export interface CatatanKeuangan {
   id: string;
   bagian_id: string;
@@ -162,14 +149,6 @@ export interface PeminjamanInventaris {
   status: "dipinjam" | "dikembalikan";
   dibuat_oleh: string;
   inventaris?: Inventaris;
-}
-
-export interface TemplateSurat {
-  id: string;
-  nama_template: string;
-  jenis: "keluar" | "masuk" | "proposal" | "undangan";
-  isi_template: string;
-  created_at: string;
 }
 
 export interface ArsipDokumen {

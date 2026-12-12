@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UserPlus, AlertCircle, Edit } from "lucide-react";
@@ -113,7 +114,16 @@ export function UserFormModal({
             {!isEdit && (
               <div className="grid gap-2">
                 <Label htmlFor="password">Password Sementara</Label>
-                <Input id="password" name="password" type="password" required />
+                <PasswordInput id="password" name="password" required />
+              </div>
+            )}
+
+            {/* Ganti password — hanya saat edit, kosong = tidak diubah */}
+            {isEdit && (
+              <div className="grid gap-2">
+                <Label htmlFor="newPassword">Password Baru (opsional)</Label>
+                <PasswordInput id="newPassword" name="newPassword" autoComplete="new-password" minLength={6} />
+                <p className="text-xs text-muted-foreground">Kosongkan jika tidak ingin mengubah password.</p>
               </div>
             )}
 

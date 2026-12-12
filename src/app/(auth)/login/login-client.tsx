@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from '@/components/common/theme-toggle';
 import { PreviewImage } from '@/components/common/preview-image';
@@ -73,7 +74,7 @@ export function LoginClient({ settings }: { settings?: PengaturanSistemData }) {
           <form id="login-form" action={handleLogin} autoComplete="on">
             <CardHeader>
               <CardTitle className="text-lg">Masuk ke Akun</CardTitle>
-              <CardDescription>Gunakan email & password pengurus yang telah terdaftar</CardDescription>
+              <CardDescription>Gunakan email atau username & password pengurus yang telah terdaftar</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {error && (
@@ -83,9 +84,9 @@ export function LoginClient({ settings }: { settings?: PengaturanSistemData }) {
                 </div>
               )}
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="identifier">Email atau Username</Label>
                 <div className="relative">
-                  <Input id="email" name="email" type="email" autoComplete="username" placeholder="pengurus@karangtaruna.id" className="pl-9" required />
+                  <Input id="identifier" name="identifier" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="email atau username" className="pl-9" required />
                   <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                 </div>
               </div>
@@ -95,7 +96,7 @@ export function LoginClient({ settings }: { settings?: PengaturanSistemData }) {
                   <Label htmlFor="password">Password</Label>
                 </div>
                 <div className="relative">
-                  <Input id="password" name="password" type="password" autoComplete="current-password" placeholder="••••••••" className="pl-9" required />
+                  <PasswordInput id="password" name="password" autoComplete="current-password" placeholder="••••••••" className="pl-9" required />
                   <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                 </div>
               </div>

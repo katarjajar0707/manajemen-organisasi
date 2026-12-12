@@ -25,6 +25,7 @@ import {
   Receipt,
   X,
   Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import { getClosingDetail } from '@/actions/keuangan';
 import { exportClosingBeritaAcaraPdf } from '../utils/export-pdf';
@@ -41,6 +42,7 @@ interface ClosingDetailDialogProps {
   onPreviewImage: (url: string) => void;
   userRole?: string;
   onEditTransaksi?: (trx: Transaksi) => void;
+  onReopen?: (closing: ClosingKeuangan) => void;
 }
 
 export function ClosingDetailDialog({
@@ -51,6 +53,7 @@ export function ClosingDetailDialog({
   onPreviewImage,
   userRole,
   onEditTransaksi,
+  onReopen,
 }: ClosingDetailDialogProps) {
   const [closing, setClosing] = useState<ClosingKeuangan | null>(null);
   const [transaksiList, setTransaksiList] = useState<Transaksi[]>([]);
@@ -147,16 +150,33 @@ export function ClosingDetailDialog({
             </div>
 
             {closing && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleExportPdf}
-                className="w-full sm:w-auto h-8 gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10 shrink-0 font-medium"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                <span>Cetak Berita Acara PDF</span>
-              </Button>
+              <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportPdf}
+                  className="w-full sm:w-auto h-8 gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10 font-medium"
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  <span>Cetak Berita Acara PDF</span>
+                </Button>
+                {onReopen && closing.status === 'closed' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onReopen(closing);
+                    }}
+                    className="w-full sm:w-auto h-8 gap-1.5 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 font-medium"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Kembalikan ke Data Keuangan</span>
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </DialogHeader>

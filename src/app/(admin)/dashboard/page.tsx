@@ -4,7 +4,6 @@ import { getProfile } from '@/lib/supabase/server';
 import { KetuaDashboard } from '@/components/dashboard/ketua-dashboard';
 import {
   AnggotaDashboardDataSkeleton,
-  AnggotaDashboardDiscussions,
   AnggotaDashboardLoginHistory,
   AnggotaDashboardProfile,
   AnggotaDashboardSchedule,
@@ -17,7 +16,6 @@ import {
   AdminDashboardAnnouncements,
   AdminDashboardOrganization,
   AdminDashboardFinance,
-  AdminDashboardActivity,
   AdminDashboardLoginHistory,
   AdminDashboardSchedule,
   DashboardSectionSkeleton,
@@ -32,13 +30,11 @@ async function DashboardContent() {
 
   if (profile.role !== 'admin') {
     if (profile.role === 'ketua') {
-      const { getDiskusis } = await import('@/actions/diskusi');
       const { getPengumumanList } = await import('@/actions/pengumuman');
       const { getCachedPengaturanSistem } = await import('@/lib/cache/pengaturan');
       const { getCachedPublicTransparencyData } = await import('@/lib/cache/transparansi');
       const { getLoginHistory } = await import('@/actions/admin-users');
-      const [diskusis, announcements, summaryData, settings, loginHistory] = await Promise.all([
-        getDiskusis(),
+      const [announcements, summaryData, settings, loginHistory] = await Promise.all([
         getPengumumanList(),
         getCachedPublicTransparencyData(),
         getCachedPengaturanSistem(),
@@ -49,7 +45,6 @@ async function DashboardContent() {
           profile={profile}
           summaryData={summaryData}
           announcements={announcements}
-          diskusis={diskusis}
           settings={settings}
           loginHistory={loginHistory}
         />
@@ -67,9 +62,6 @@ async function DashboardContent() {
             <AnggotaDashboardSchedule />
           </Suspense>
         </div>
-        <Suspense fallback={<AnggotaDashboardDataSkeleton variant="discussion" />}>
-          <AnggotaDashboardDiscussions />
-        </Suspense>
         <Suspense fallback={<DashboardSectionSkeleton variant="list" />}>
           <AnggotaDashboardLoginHistory />
         </Suspense>
@@ -88,14 +80,9 @@ async function DashboardContent() {
       <Suspense fallback={<DashboardSectionSkeleton variant="organization" />}>
         <AdminDashboardOrganization />
       </Suspense>
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Suspense fallback={<DashboardSectionSkeleton variant="card" className="lg:col-span-2" />}>
-          <AdminDashboardFinance />
-        </Suspense>
-        <Suspense fallback={<DashboardSectionSkeleton variant="list" className="lg:col-span-3" />}>
-          <AdminDashboardActivity />
-        </Suspense>
-      </div>
+      <Suspense fallback={<DashboardSectionSkeleton variant="card" />}>
+        <AdminDashboardFinance />
+      </Suspense>
       <Suspense fallback={<DashboardSectionSkeleton variant="list" />}>
         <AdminDashboardLoginHistory />
       </Suspense>

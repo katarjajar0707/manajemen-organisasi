@@ -103,7 +103,11 @@ export async function getPengaturanSistem(): Promise<PengaturanSistemData> {
         console.warn('Tabel pengaturan_sistem belum ada di database.');
         return { ...DEFAULT_PENGATURAN, tableExists: false };
       }
-      console.error('Error fetching pengaturan_sistem:', error);
+      // Error jaringan/Supabase tidak terjangkau tidak fatal (default dipakai); warn agar tidak memicu overlay error dev
+      console.warn(
+        'Gagal mengambil pengaturan_sistem, memakai default:',
+        error.message || error.details || error.code || 'koneksi ke Supabase gagal'
+      );
       return DEFAULT_PENGATURAN;
     }
 
@@ -214,7 +218,6 @@ export async function updatePengaturanProfil(payload: Partial<ProfilOrganisasi>)
     revalidatePath('/pengaturan');
     revalidatePath('/', 'layout');
     revalidatePath('/dashboard');
-    revalidatePath('/surat');
     revalidatePath('/inventaris');
     revalidatePath('/keuangan');
     revalidatePath('/login');
@@ -279,7 +282,6 @@ export async function updatePengaturanOperasional(payload: Partial<OperasionalKe
     revalidatePath('/pengaturan');
     revalidatePath('/', 'layout');
     revalidatePath('/dashboard');
-    revalidatePath('/surat');
     revalidatePath('/inventaris');
     revalidatePath('/keuangan');
     revalidatePath('/login');
@@ -340,7 +342,6 @@ export async function updatePengaturanKeamanan(payload: Partial<KeamananSistem>)
     revalidatePath('/pengaturan');
     revalidatePath('/', 'layout');
     revalidatePath('/dashboard');
-    revalidatePath('/surat');
     revalidatePath('/inventaris');
     revalidatePath('/keuangan');
     revalidatePath('/login');
@@ -640,9 +641,6 @@ export async function clearAllDummyData(): Promise<{ success: boolean; message: 
     // 2. Bersihkan catatan keuangan dummy
     await adminSupabase.from('catatan_keuangan').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
-    // 3. Bersihkan catatan internal divisi/bagian
-    await adminSupabase.from('catatan').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-
     // 4. Bersihkan peminjaman & inventaris dummy
     await adminSupabase.from('peminjaman_inventaris').delete().neq('id', '00000000-0000-0000-0000-000000000000');
     await adminSupabase.from('inventaris').delete().neq('id', '00000000-0000-0000-0000-000000000000');
@@ -684,7 +682,6 @@ export async function clearAllDummyData(): Promise<{ success: boolean; message: 
     revalidatePath('/profil');
     revalidatePath('/inventaris');
     revalidatePath('/administrasi');
-    revalidatePath('/diskusi');
     revalidatePath('/pengumuman');
     revalidatePath('/dashboard');
 

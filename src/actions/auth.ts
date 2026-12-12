@@ -1,21 +1,44 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { getPengaturanSistem } from "@/actions/pengaturan";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+const INVALID_CREDENTIALS_MESSAGE = "Email/username atau password salah.";
+
+/**
+ * Mengubah username menjadi email login. Mengembalikan null bila tidak ada atau
+ * ambigu, tanpa membedakan keduanya agar daftar username tidak bisa ditebak.
+ */
+async function resolveEmailFromUsername(username: string): Promise<string | null> {
+  const adminSupabase = await createAdminClient();
+  // Escape wildcard ilike agar "_" dan "%" dicocokkan secara harfiah.
+  const pattern = username.replace(/[\\%_]/g, "\\$&");
+  const { data: profiles } = await adminSupabase.from("profiles").select("id").ilike("username", pattern).limit(2);
+  if (!profiles || profiles.length !== 1) return null;
+
+  const { data } = await adminSupabase.auth.admin.getUserById(profiles[0].id);
+  return data.user?.email ?? null;
+}
+
 export async function login(formData: FormData) {
-  const email = formData.get("email") as string;
+  const identifier = ((formData.get("identifier") as string) || "").trim();
   const password = formData.get("password") as string;
-  
-  if (!email || !password) {
-    return { error: "Email dan password wajib diisi." };
+
+  if (!identifier || !password) {
+    return { error: "Email/username dan password wajib diisi." };
   }
 
   let redirectPath = '/dashboard';
 
   try {
+    // Username tidak boleh mengandung "@", jadi "@" membedakan email dan username.
+    const email = identifier.includes("@") ? identifier : await resolveEmailFromUsername(identifier);
+    if (!email) {
+      return { error: INVALID_CREDENTIALS_MESSAGE };
+    }
+
     const supabase = await createClient();
 
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -24,7 +47,7 @@ export async function login(formData: FormData) {
     });
 
     if (error) {
-      return { error: error.message };
+      return { error: error.message === "Invalid login credentials" ? INVALID_CREDENTIALS_MESSAGE : error.message };
     }
 
     // Tidak menghalangi login bila migration audit belum diterapkan. Kebijakan

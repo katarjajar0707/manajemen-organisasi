@@ -337,8 +337,23 @@ export function BendaharaManager({
     setJumlah('');
     setFile(null);
     setError(null);
-    setSelectedKategori('Kas General');
+    setSelectedKategori(getDefaultKegiatanJudul());
     setIsDialogOpen(true);
+  };
+
+  // Kegiatan berlangsung (aturan sama dengan status "Berlangsung" di halaman kegiatan) yang terakhir diinput.
+  const getDefaultKegiatanJudul = () => {
+    const now = new Date();
+    const aktif = kegiatanOptions.filter((k) => {
+      const mulai = new Date(k.tanggal_mulai);
+      const selesai = k.tanggal_selesai ? new Date(k.tanggal_selesai) : new Date(mulai.getTime() + 24 * 60 * 60 * 1000 - 1);
+      return now >= mulai && now <= selesai;
+    });
+    // Prioritas: kegiatan berlangsung; jika tidak ada, kegiatan terakhir diinput.
+    const pool = aktif.length > 0 ? aktif : kegiatanOptions;
+    if (pool.length === 0) return 'Kas General';
+    const terbaru = [...pool].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+    return terbaru.judul?.trim() || 'Kas General';
   };
 
   const handleOpenEdit = (trx: Transaksi) => {
@@ -671,6 +686,7 @@ export function BendaharaManager({
               await queryClient.invalidateQueries({ queryKey: CLOSING_QUERY_KEY });
               await queryClient.invalidateQueries({ queryKey: KEUANGAN_QUERY_KEY });
               await queryClient.invalidateQueries({ queryKey: SALDO_QUERY_KEY });
+              await queryClient.invalidateQueries({ queryKey: ['target-rab-kegiatan'] });
             }}
             onPreviewImage={setPreviewUrl}
             onEditTransaksi={handleOpenEdit}
