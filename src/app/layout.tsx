@@ -1,20 +1,21 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Providers } from '@/providers';
 import './globals.css';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+// Font di-host sendiri (subset latin, variable) agar build tidak bergantung pada Google Fonts.
+const plusJakartaSans = localFont({
+  src: './fonts/PlusJakartaSans-latin.woff2',
   variable: '--font-plus-jakarta',
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800'],
+  weight: '200 800',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const jetbrainsMono = localFont({
+  src: './fonts/JetBrainsMono-latin.woff2',
   variable: '--font-jetbrains-mono',
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: '100 800',
   display: 'swap',
 });
 
