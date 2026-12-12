@@ -1,5 +1,10 @@
 import { createServerClient } from '@supabase/ssr';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+
+function hasAuthCookie(request: NextRequest) {
+  return request.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('-auth-token'));
+}
 
 function redirectWithSessionCookies(url: URL, responseWithSession: NextResponse) {
   const redirectResponse = NextResponse.redirect(url);
@@ -62,10 +67,20 @@ export async function updateSession(request: NextRequest) {
       },
     });
 
-    // Refresh auth token if expired.
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    // Refresh the token if expired and verify the JWT locally (signing-key
+    // cache) instead of a network round-trip per request. Sessions revoked on
+    // the server are still caught by getProfile()/getUser() in pages and actions.
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+
+    // Supabase unreachable or timing out (e.g. right after a deploy cold start).
+    // That says nothing about the session, so don't bounce an authenticated
+    // user to /login; pages verify the session themselves.
+    if (isAuthRetryableFetchError(claimsError) && hasAuthCookie(request)) {
+      console.warn('[supabase-session] Auth service unreachable, passing request through', { pathname });
+      return supabaseResponse;
+    }
+
+    const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
 
     // Maintenance mode is enforced here, before a page, route handler, or
     // server action can be reached. The setting is intentionally queried

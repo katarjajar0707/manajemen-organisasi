@@ -21,20 +21,124 @@ import type { Transaksi } from '@/constants/keuangan';
 
 export function TransactionRowsSkeleton() {
   return (
-    <>
-      {Array.from({ length: 6 }).map((_, index) => (
-        <tr key={index} className="border-b border-border/60 last:border-0">
-          {Array.from({ length: 6 }).map((__, cellIndex) => (
-            <td key={cellIndex} className="px-3 py-3.5 sm:px-6">
-              <div
-                aria-hidden="true"
-                className={`h-3 motion-safe:animate-pulse rounded bg-muted ${cellIndex === 1 ? 'w-48' : cellIndex === 5 ? 'ml-auto w-8' : 'w-20'}`}
-              />
-            </td>
-          ))}
-        </tr>
+    <div aria-hidden="true" className="col-span-full divide-y divide-border/60 rounded-lg border border-border/70">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div key={index} className="flex items-center gap-2 px-2 py-2.5 sm:px-3">
+          <div className="h-3 w-14 shrink-0 motion-safe:animate-pulse rounded bg-muted sm:w-20" />
+          <div className="h-3 min-w-0 flex-1 motion-safe:animate-pulse rounded bg-muted" />
+          <div className="h-3 w-20 shrink-0 motion-safe:animate-pulse rounded bg-muted sm:w-24" />
+          <div className="h-8 w-8 shrink-0 motion-safe:animate-pulse rounded-lg bg-muted" />
+        </div>
       ))}
+    </div>
+  );
+}
+
+function formatTanggal(trx: Transaksi) {
+  return new Date(trx.created_at || trx.tanggal).toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function TransaksiActionMenu({
+  trx,
+  userRole,
+  onOpenEdit,
+  onDelete,
+}: {
+  trx: Transaksi;
+  userRole: string;
+  onOpenEdit: (trx: Transaksi) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Aksi transaksi">
+          <MoreVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {(!trx.closing_id || userRole === 'admin') ? (
+          <DropdownMenuItem onClick={() => onOpenEdit(trx)}>
+            <Pencil className="h-4 w-4 mr-2" />
+            {trx.closing_id ? 'Edit (Admin Audit)' : 'Edit'}
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem disabled className="opacity-50 cursor-not-allowed">
+            <Lock className="h-4 w-4 mr-2" /> Terkunci (Hanya Admin)
+          </DropdownMenuItem>
+        )}
+
+        {!trx.closing_id ? (
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(trx.id)}>
+            <Trash2 className="h-4 w-4 mr-2" /> Hapus
+          </DropdownMenuItem>
+        ) : userRole === 'admin' ? (
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(trx.id)}>
+            <Trash2 className="h-4 w-4 mr-2" /> Hapus (Admin Audit)
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem disabled className="opacity-50 cursor-not-allowed text-muted-foreground">
+            <Lock className="h-4 w-4 mr-2" /> Terkunci (Telah Closing)
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function LampiranThumb({ trx, onPreview }: { trx: Transaksi; onPreview: (url: string) => void }) {
+  if (!trx.lampiran_url) return <span className="text-xs text-muted-foreground">-</span>;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onPreview(trx.lampiran_url!)}
+      className="group relative inline-flex h-8 w-8 shrink-0 sm:h-10 sm:w-10 items-center justify-center overflow-hidden rounded-lg border border-border/80 bg-muted/40 shadow-xs transition-all hover:scale-105 hover:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+      title="Klik untuk melihat bukti transaksi"
+      aria-label="Lihat bukti transaksi"
+    >
+      {isImageUrl(trx.lampiran_url) ? (
+        <PreviewImage src={trx.lampiran_url} alt={trx.judul || 'Bukti Lampiran'} className="h-full w-full object-cover" />
+      ) : (
+        <div className="flex flex-col items-center justify-center text-[9px] font-mono font-bold text-primary">
+          <FileText className="mb-0.5 h-4 w-4" />
+          <span>PDF</span>
+        </div>
+      )}
+      <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
+        <Eye className="h-3.5 w-3.5" />
+      </div>
+    </button>
+  );
+}
+
+function TransaksiBadges({ trx }: { trx: Transaksi }) {
+  return (
+    <>
+      {trx.kategori && trx.kategori !== 'Kas General' && trx.kategori !== 'Kas General / Operasional' && (
+        <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 font-medium">
+          {trx.kategori}
+        </Badge>
+      )}
+      {trx.closing_id && (
+        <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1 font-mono">
+          <Lock className="h-2.5 w-2.5" />
+          {trx.closing?.nomor_closing || 'Terkunci Closing'}
+        </Badge>
+      )}
     </>
+  );
+}
+
+function JenisBadge({ jenis }: { jenis: Transaksi['jenis'] }) {
+  return (
+    <Badge variant="secondary" className={jenis === 'masuk' ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-100' : 'bg-rose-100 text-rose-800 hover:bg-rose-100'}>
+      {jenis === 'masuk' ? 'Pemasukan' : 'Pengeluaran'}
+    </Badge>
   );
 }
 
@@ -238,130 +342,72 @@ export function TransaksiTable({
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-muted-foreground bg-muted/50 uppercase border-b">
-              <tr>
-                <th className="px-3 sm:px-6 py-3 font-medium">Tanggal</th>
-                <th className="px-3 sm:px-6 py-3 font-medium min-w-55 sm:min-w-0">Keterangan</th>
-                <th className="px-3 sm:px-6 py-3 font-medium text-right">Jumlah</th>
-                <th className="px-3 sm:px-6 py-3 font-medium text-center">Status</th>
-                <th className="px-3 sm:px-6 py-3 font-medium text-center">Lampiran</th>
-                {canManage && <th className="px-3 sm:px-6 py-3 text-right">Aksi</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              <Suspense fallback={<TransactionRowsSkeleton />}>{children}</Suspense>
-              {!dataReady ? null : filteredList.length === 0 ? (
-                <tr>
-                  <td colSpan={canManage ? 6 : 5} className="px-3 sm:px-6 py-8 text-center text-muted-foreground">
-                    Belum ada transaksi kas umum.
-                  </td>
-                </tr>
-              ) : (
-                paginatedList.map((trx) => (
-                  <tr key={trx.id} className="odd:bg-muted/20 even:bg-background hover:bg-muted/30 transition-colors">
-                    <td suppressHydrationWarning className="px-3 sm:px-6 py-3.5 whitespace-nowrap text-xs">
-                      {new Date(trx.created_at || trx.tanggal).toLocaleDateString('id-ID', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </td>
-                    <td className="px-3 sm:px-6 py-3.5 min-w-55 sm:min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-foreground">{trx.judul}</span>
-                        {trx.kategori && trx.kategori !== 'Kas General' && trx.kategori !== 'Kas General / Operasional' && (
-                          <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 font-medium">
-                            {trx.kategori}
-                          </Badge>
-                        )}
-                        {trx.closing_id && (
-                          <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1 font-mono">
-                            <Lock className="h-2.5 w-2.5" />
-                            {trx.closing?.nomor_closing || 'Terkunci Closing'}
-                          </Badge>
-                        )}
-                      </div>
-                      {(trx.displayKeterangan || trx.keterangan) && <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{trx.displayKeterangan || trx.keterangan}</div>}
-                      <div className="text-[10px] text-muted-foreground mt-1">Oleh: {trx.author?.nama || 'Unknown'}</div>
-                    </td>
-                    <td suppressHydrationWarning className={`px-3 sm:px-6 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap ${trx.jenis === 'masuk' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {formatRupiah(trx.jumlah)}
-                    </td>
-                    <td className="px-3 sm:px-6 py-3.5 text-center whitespace-nowrap">
-                      <Badge variant="secondary" className={trx.jenis === 'masuk' ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-100' : 'bg-rose-100 text-rose-800 hover:bg-rose-100'}>
-                        {trx.jenis === 'masuk' ? 'Pemasukan' : 'Pengeluaran'}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      {trx.lampiran_url ? (
-                        <button
-                          type="button"
-                          onClick={() => onPreview(trx.lampiran_url!)}
-                          className="group relative inline-flex items-center justify-center h-12 w-12 rounded-lg overflow-hidden border border-border/80 hover:border-primary/60 cursor-pointer shadow-xs bg-muted/40 transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                          title="Klik untuk melihat bukti transaksi"
-                        >
-                          {isImageUrl(trx.lampiran_url) ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <PreviewImage src={trx.lampiran_url} alt={trx.judul || 'Bukti Lampiran'} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="flex flex-col items-center justify-center text-[9px] font-mono text-primary font-bold">
-                              <FileText className="h-4 w-4 mb-0.5" />
-                              <span>PDF</span>
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                            <Eye className="h-3.5 w-3.5" />
-                          </div>
-                        </button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">-</span>
-                      )}
-                    </td>
-                    {canManage && (
-                      <td className="px-6 py-4 text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {(!trx.closing_id || userRole === 'admin') ? (
-                              <DropdownMenuItem onClick={() => onOpenEdit(trx)}>
-                                <Pencil className="h-4 w-4 mr-2" />
-                                {trx.closing_id ? 'Edit (Admin Audit)' : 'Edit'}
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem disabled className="opacity-50 cursor-not-allowed">
-                                <Lock className="h-4 w-4 mr-2" /> Terkunci (Hanya Admin)
-                              </DropdownMenuItem>
-                            )}
-
-                            {!trx.closing_id ? (
-                              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(trx.id)}>
-                                <Trash2 className="h-4 w-4 mr-2" /> Hapus
-                              </DropdownMenuItem>
-                            ) : userRole === 'admin' ? (
-                              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(trx.id)}>
-                                <Trash2 className="h-4 w-4 mr-2" /> Hapus (Admin Audit)
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem disabled className="opacity-50 cursor-not-allowed text-muted-foreground">
-                                <Lock className="h-4 w-4 mr-2" /> Terkunci (Telah Closing)
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </td>
-                    )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        {/* Fallback loading (Suspense) + jembatan data; kosong setelah data siap */}
+        <div className="p-2 empty:hidden sm:p-3">
+          <Suspense fallback={<TransactionRowsSkeleton />}>{children}</Suspense>
         </div>
+
+        {dataReady && filteredList.length === 0 && (
+          <div className="m-3 rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground sm:m-4">Belum ada transaksi kas umum.</div>
+        )}
+
+        {dataReady && filteredList.length > 0 && (
+          <>
+            {/* Satu tabel padat di semua ukuran layar: tanpa scroll horizontal */}
+            <div className="overflow-hidden">
+              <table className="w-full table-fixed text-xs sm:text-sm text-left">
+                <colgroup>
+                  <col className="w-[4.25rem] sm:w-24" />
+                  <col />
+                  <col className="w-[5.75rem] sm:w-32" />
+                  <col className="hidden w-28 sm:table-column" />
+                  <col className="w-11 sm:w-14" />
+                  {canManage && <col className="w-9 sm:w-11" />}
+                </colgroup>
+                <thead className="text-[10px] sm:text-xs text-muted-foreground bg-muted/50 uppercase border-b">
+                  <tr>
+                    <th className="px-2 py-2 font-medium sm:px-3 lg:px-4">Tanggal</th>
+                    <th className="px-2 py-2 font-medium sm:px-3 lg:px-4">Keterangan</th>
+                    <th className="px-2 py-2 font-medium text-right sm:px-3 lg:px-4">Jumlah</th>
+                    <th className="hidden px-2 py-2 font-medium text-center sm:table-cell sm:px-3 lg:px-4">Status</th>
+                    <th className="px-1 py-2 font-medium text-center sm:px-3 lg:px-4">Bukti</th>
+                    {canManage && <th className="px-1 py-2 sm:px-2"><span className="sr-only">Aksi</span></th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {paginatedList.map((trx) => (
+                    <tr key={trx.id} className="odd:bg-muted/20 even:bg-background hover:bg-muted/30 transition-colors">
+                      <td suppressHydrationWarning className="px-2 py-2 align-top text-[11px] leading-tight text-muted-foreground sm:px-3 sm:text-xs lg:px-4">{formatTanggal(trx)}</td>
+                      <td className="min-w-0 px-2 py-2 align-top sm:px-3 lg:px-4">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                          <span className="break-words font-medium leading-tight text-foreground">{trx.judul}</span>
+                          <TransaksiBadges trx={trx} />
+                        </div>
+                        {(trx.displayKeterangan || trx.keterangan) && <div className="mt-0.5 line-clamp-1 break-words text-[11px] text-muted-foreground sm:text-xs">{trx.displayKeterangan || trx.keterangan}</div>}
+                        <div className="mt-0.5 text-[10px] text-muted-foreground">Oleh: {trx.author?.nama || 'Unknown'}</div>
+                      </td>
+                      <td suppressHydrationWarning className={`px-2 py-2 align-top text-right font-semibold tabular-nums whitespace-nowrap sm:px-3 lg:px-4 ${trx.jenis === 'masuk' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {trx.jenis === 'masuk' ? '+' : '-'}
+                        {formatRupiah(trx.jumlah)}
+                      </td>
+                      <td className="hidden px-2 py-2 align-top text-center sm:table-cell sm:px-3 lg:px-4">
+                        <JenisBadge jenis={trx.jenis} />
+                      </td>
+                      <td className="px-1 py-2 align-top text-center sm:px-3 lg:px-4">
+                        <LampiranThumb trx={trx} onPreview={onPreview} />
+                      </td>
+                      {canManage && (
+                        <td className="px-0 py-1.5 align-top text-center sm:px-1">
+                          <TransaksiActionMenu trx={trx} userRole={userRole} onOpenEdit={onOpenEdit} onDelete={onDelete} />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
 
         {!dataReady || filteredList.length === 0 ? null : (
           <div className="border-t bg-muted/5 px-3 py-3 sm:px-6">

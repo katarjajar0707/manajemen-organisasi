@@ -277,7 +277,7 @@ export function AppHeader({ userRole: propUserRole, userName: propUserName, user
   const toggleMobile = useSidebarStore((s) => s.toggleMobile);
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-border/50 bg-background/30 px-3 shadow-sm backdrop-blur-sm transition-colors duration-200 sm:px-4 dark:bg-background/70">
+    <header className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-40 flex h-14 items-center justify-between rounded-2xl border border-border/60 bg-background/55 px-3 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl backdrop-saturate-150 transition-colors duration-200 sm:px-4 lg:sticky lg:inset-x-auto lg:top-0 lg:w-full lg:rounded-none lg:border-0 lg:border-b lg:border-border/50 lg:bg-background/30 lg:shadow-sm lg:backdrop-blur-sm lg:backdrop-saturate-100 dark:lg:bg-background/70">
       {/* ── Sisi Kiri: Toggle Sidebar + Breadcrumb ── */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         {/* Mobile Hamburger Drawer Toggle */}

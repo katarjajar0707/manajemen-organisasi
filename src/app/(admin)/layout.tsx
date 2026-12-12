@@ -54,7 +54,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </Suspense>
 
           {/* MAIN CONTENT — scrollable, mobile-optimized padding */}
-          <main className="app-scroll-container flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3.5 pb-[calc(env(safe-area-inset-bottom)+7rem)] sm:p-5 sm:pb-[calc(env(safe-area-inset-bottom)+7rem)] md:p-6 md:pb-[calc(env(safe-area-inset-bottom)+7rem)] lg:p-8 lg:pb-8 min-w-0 max-w-full">
+          <main className="app-scroll-container flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3.5 pb-[calc(env(safe-area-inset-bottom)+7rem)] sm:p-5 sm:pb-[calc(env(safe-area-inset-bottom)+7rem)] md:p-6 md:pb-[calc(env(safe-area-inset-bottom)+7rem)] lg:p-8 lg:pb-8 max-lg:pt-[calc(env(safe-area-inset-top)+5rem)] min-w-0 max-w-full">
             <div className="max-w-7xl mx-auto w-full min-w-0">{children}</div>
           </main>
         </div>

@@ -16,13 +16,11 @@ import {
   FileDown,
   ArrowDownLeft,
   ArrowUpRight,
-  Eye,
   FileText,
   Loader2,
   Calendar,
   User,
   Search,
-  Receipt,
   X,
   Pencil,
   RotateCcw,
@@ -358,222 +356,129 @@ export function ClosingDetailDialog({
 
               {/* LIST TRANSAKSI */}
               <div className="space-y-2">
-                {/* 1. Mobile View (Card List - sangat rapi di HP) */}
-                <div className="block sm:hidden space-y-2">
-                  {filteredTransaksi.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-muted-foreground rounded-xl border border-dashed">
-                      Tidak ada transaksi yang cocok.
-                    </div>
-                  ) : (
-                    filteredTransaksi.map((trx, idx) => (
-                      <div
-                        key={trx.id || idx}
-                        className="p-3 rounded-xl border border-border/80 bg-card hover:border-primary/40 transition-all space-y-2"
-                      >
-                        {/* Top: Jenis badge & Tanggal */}
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-muted-foreground">
-                            {new Date(trx.tanggal || trx.created_at || '').toLocaleDateString('id-ID', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            {trx.kategori && trx.kategori !== 'Kas General' && (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0">
-                                {trx.kategori}
-                              </Badge>
-                            )}
-                            <Badge
-                              variant="secondary"
-                              className={cn(
-                                'text-[10px] px-1.5 py-0 font-medium',
-                                trx.jenis === 'masuk'
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                  : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+                {/* Satu tabel padat di semua ukuran layar: tanpa scroll horizontal */}
+                <div className="rounded-xl border border-border/80 overflow-hidden">
+                  <table className="w-full table-fixed text-[11px] sm:text-xs text-left">
+                    <colgroup>
+                      <col className="w-[4.25rem] sm:w-24" />
+                      <col />
+                      <col className="w-[5.5rem] sm:w-28" />
+                      <col className="hidden w-24 sm:table-column" />
+                      <col className="w-10 sm:w-14" />
+                      {userRole === 'admin' && onEditTransaksi && <col className="w-9 sm:w-16" />}
+                    </colgroup>
+                    <thead className="bg-muted/70 text-muted-foreground uppercase text-[10px] border-b">
+                      <tr>
+                        <th className="px-2 py-2 font-medium sm:px-3">Tanggal</th>
+                        <th className="px-2 py-2 font-medium sm:px-3">Uraian</th>
+                        <th className="px-2 py-2 font-medium text-right sm:px-3">Jumlah</th>
+                        <th className="hidden px-2 py-2 font-medium text-center sm:table-cell sm:px-3">Jenis</th>
+                        <th className="px-1 py-2 font-medium text-center sm:px-3">Nota</th>
+                        {userRole === 'admin' && onEditTransaksi && (
+                          <th className="px-1 py-2 font-medium text-center sm:px-3"><span className="sr-only sm:not-sr-only">Aksi</span></th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {filteredTransaksi.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                            Tidak ada transaksi yang cocok dengan pencarian/filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredTransaksi.map((trx, idx) => (
+                          <tr key={trx.id || idx} className="hover:bg-muted/30 transition-colors">
+                            <td className="px-2 py-2 align-top text-muted-foreground leading-tight sm:px-3">
+                              {new Date(trx.tanggal || trx.created_at || '').toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </td>
+                            <td className="min-w-0 px-2 py-2 align-top sm:px-3">
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                <span className="break-words font-semibold leading-tight text-foreground">{trx.judul}</span>
+                                {trx.kategori && trx.kategori !== 'Kas General' && (
+                                  <Badge variant="outline" className="text-[9px] px-1 py-0 font-normal">
+                                    {trx.kategori}
+                                  </Badge>
+                                )}
+                              </div>
+                              {(trx.displayKeterangan || trx.keterangan) && (
+                                <div className="mt-0.5 line-clamp-1 break-words text-[11px] text-muted-foreground">
+                                  {trx.displayKeterangan || trx.keterangan}
+                                </div>
                               )}
-                            >
-                              {trx.jenis === 'masuk' ? 'Pemasukan' : 'Pengeluaran'}
-                            </Badge>
-                          </div>
-                        </div>
-
-                        {/* Middle: Judul & Keterangan */}
-                        <div>
-                          <h4 className="font-semibold text-xs text-foreground leading-snug">{trx.judul}</h4>
-                          {(trx.displayKeterangan || trx.keterangan) && (
-                            <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                              {trx.displayKeterangan || trx.keterangan}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Bottom: Nominal & Tombol Bukti Nota */}
-                        <div className="flex items-center justify-between pt-1 border-t border-border/50 text-xs">
-                          <div className="text-[10px] text-muted-foreground">
-                            Oleh: <span className="text-foreground">{trx.author?.nama || '-'}</span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span
+                              <div className="mt-0.5 text-[10px] text-muted-foreground">Oleh: {trx.author?.nama || '-'}</div>
+                            </td>
+                            <td
                               className={cn(
-                                'font-bold font-mono text-xs sm:text-sm',
+                                'px-2 py-2 align-top text-right font-bold font-mono whitespace-nowrap sm:px-3',
                                 trx.jenis === 'masuk' ? 'text-emerald-600' : 'text-rose-600',
                               )}
                             >
                               {trx.jenis === 'masuk' ? '+' : '-'}
                               {formatRupiah(trx.jumlah)}
-                            </span>
-
-                            {trx.lampiran_url && (
-                              <button
-                                type="button"
-                                onClick={() => onPreviewImage(trx.lampiran_url!)}
-                                className="h-7 px-2 rounded-lg border bg-muted/50 hover:bg-muted text-primary text-[10px] font-medium flex items-center gap-1 transition-colors"
-                                title="Lihat nota"
-                              >
-                                <Receipt className="h-3 w-3" />
-                                <span>Nota</span>
-                              </button>
-                            )}
-
-                            {userRole === 'admin' && onEditTransaksi && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onOpenChange(false);
-                                  onEditTransaksi(trx);
-                                }}
-                                className="h-7 px-2 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-medium flex items-center gap-1 transition-colors"
-                                title="Edit Transaksi (Admin)"
-                              >
-                                <Pencil className="h-3 w-3" />
-                                <span>Edit</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* 2. Desktop / Tablet View (Tabel Bersih) */}
-                <div className="hidden sm:block rounded-xl border border-border/80 overflow-hidden">
-                  <div className="overflow-x-auto max-h-[380px]">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-muted/70 text-muted-foreground uppercase text-[10px] sticky top-0 border-b z-10 backdrop-blur-xs">
-                        <tr>
-                          <th className="px-3.5 py-2.5 font-medium">Tanggal</th>
-                          <th className="px-3.5 py-2.5 font-medium">Uraian / Keterangan</th>
-                          <th className="px-3.5 py-2.5 font-medium text-right">Jumlah</th>
-                          <th className="px-3.5 py-2.5 font-medium text-center">Jenis</th>
-                          <th className="px-3.5 py-2.5 font-medium text-center">Bukti Nota</th>
-                          {userRole === 'admin' && onEditTransaksi && (
-                            <th className="px-3.5 py-2.5 font-medium text-center">Aksi</th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {filteredTransaksi.length === 0 ? (
-                          <tr>
-                            <td colSpan={userRole === 'admin' && onEditTransaksi ? 6 : 5} className="px-3.5 py-8 text-center text-muted-foreground">
-                              Tidak ada transaksi yang cocok dengan pencarian/filter.
                             </td>
-                          </tr>
-                        ) : (
-                          filteredTransaksi.map((trx) => (
-                            <tr key={trx.id} className="hover:bg-muted/30 transition-colors">
-                              <td className="px-3.5 py-2.5 whitespace-nowrap text-muted-foreground font-mono">
-                                {new Date(trx.tanggal || trx.created_at || '').toLocaleDateString('id-ID', {
-                                  day: '2-digit',
-                                  month: 'short',
-                                  year: 'numeric',
-                                })}
-                              </td>
-                              <td className="px-3.5 py-2.5">
-                                <div className="font-semibold text-foreground">{trx.judul}</div>
-                                {trx.kategori && trx.kategori !== 'Kas General' && (
-                                  <Badge variant="outline" className="text-[9px] px-1 py-0 mt-0.5 font-normal">
-                                    {trx.kategori}
-                                  </Badge>
-                                )}
-                                {(trx.displayKeterangan || trx.keterangan) && (
-                                  <div className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
-                                    {trx.displayKeterangan || trx.keterangan}
-                                  </div>
-                                )}
-                                <div className="text-[10px] text-muted-foreground mt-0.5">
-                                  Pencatat: {trx.author?.nama || 'Unknown'}
-                                </div>
-                              </td>
-                              <td
+                            <td className="hidden px-2 py-2 align-top text-center sm:table-cell sm:px-3">
+                              <Badge
+                                variant="secondary"
                                 className={cn(
-                                  'px-3.5 py-2.5 text-right font-bold font-mono whitespace-nowrap text-xs',
-                                  trx.jenis === 'masuk' ? 'text-emerald-600' : 'text-rose-600',
+                                  'text-[10px] px-1.5 py-0 font-medium',
+                                  trx.jenis === 'masuk'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
                                 )}
                               >
-                                {trx.jenis === 'masuk' ? '+' : '-'}
-                                {formatRupiah(trx.jumlah)}
-                              </td>
-                              <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
-                                <Badge
-                                  variant="secondary"
-                                  className={cn(
-                                    'text-[10px] px-1.5 py-0 font-medium',
-                                    trx.jenis === 'masuk'
-                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                      : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
-                                  )}
+                                {trx.jenis === 'masuk' ? 'Pemasukan' : 'Pengeluaran'}
+                              </Badge>
+                            </td>
+                            <td className="px-1 py-1.5 align-top text-center sm:px-3">
+                              {trx.lampiran_url ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onPreviewImage(trx.lampiran_url!)}
+                                  className="inline-flex items-center justify-center h-8 w-8 rounded-lg border bg-muted/40 hover:bg-muted hover:border-primary/40 transition-colors overflow-hidden"
+                                  title="Klik untuk melihat bukti nota"
+                                  aria-label="Lihat bukti nota"
                                 >
-                                  {trx.jenis === 'masuk' ? 'Pemasukan' : 'Pengeluaran'}
-                                </Badge>
-                              </td>
-                              <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
-                                {trx.lampiran_url ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => onPreviewImage(trx.lampiran_url!)}
-                                    className="inline-flex items-center justify-center h-8 w-8 rounded-lg border bg-muted/40 hover:bg-muted hover:border-primary/50 text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-2xs"
-                                    title="Klik untuk melihat bukti nota"
-                                  >
-                                    {isImageUrl(trx.lampiran_url) ? (
-                                      <PreviewImage
-                                        src={trx.lampiran_url}
-                                        alt={trx.judul || 'Bukti'}
-                                        className="h-full w-full object-cover rounded-lg"
-                                      />
-                                    ) : (
-                                      <FileText className="h-4 w-4 text-primary" />
-                                    )}
-                                  </button>
-                                ) : (
-                                  <span className="text-muted-foreground">-</span>
-                                )}
-                              </td>
-                              {userRole === 'admin' && onEditTransaksi && (
-                                <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      onOpenChange(false);
-                                      onEditTransaksi(trx);
-                                    }}
-                                    className="inline-flex items-center justify-center h-7 px-2.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/15 text-primary text-xs font-medium gap-1 transition-all cursor-pointer shadow-2xs"
-                                    title="Edit transaksi ini (Audit Admin)"
-                                  >
-                                    <Pencil className="h-3 w-3" />
-                                    <span>Edit</span>
-                                  </button>
-                                </td>
+                                  {isImageUrl(trx.lampiran_url) ? (
+                                    <PreviewImage
+                                      src={trx.lampiran_url}
+                                      alt={trx.judul || 'Bukti'}
+                                      className="h-full w-full object-cover rounded-lg"
+                                    />
+                                  ) : (
+                                    <FileText className="h-4 w-4 text-primary" />
+                                  )}
+                                </button>
+                              ) : (
+                                <span className="text-muted-foreground">-</span>
                               )}
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                            </td>
+                            {userRole === 'admin' && onEditTransaksi && (
+                              <td className="px-0 py-1.5 align-top text-center sm:px-3">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onOpenChange(false);
+                                    onEditTransaksi(trx);
+                                  }}
+                                  className="inline-flex items-center justify-center gap-1 h-7 w-7 sm:w-auto sm:px-2.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/15 text-primary text-[10px] font-medium transition-colors"
+                                  title="Edit transaksi ini (Audit Admin)"
+                                  aria-label="Edit transaksi"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  <span className="hidden sm:inline">Edit</span>
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </>
