@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowRight, Sparkles } from 'lucide-react';
@@ -8,16 +8,13 @@ import { Button } from '@/components/ui/button';
 import FoldText from '@/components/public/fold-text';
 import TextType from '@/components/public/text-type';
 import { createClient } from '@/lib/supabase/client';
+import { clearCachedCards, readCachedCard, writeCachedCard } from '@/lib/lanyard-card-cache';
 
-const Lanyard = dynamic(() => import(/* webpackChunkName: "rapier-lanyard" */ '@/components/Lanyard'), {
+const loadLanyard = () => import(/* webpackChunkName: "rapier-lanyard" */ '@/components/Lanyard');
+
+const Lanyard = dynamic(loadLanyard, {
   ssr: false,
-  loading: () => (
-    <div
-      className="h-full min-h-80 motion-safe:animate-pulse rounded-2xl bg-muted/60"
-      aria-label="Memuat animasi kartu organisasi"
-      aria-busy="true"
-    />
-  ),
+  loading: () => null,
 });
 
 const DEFAULT_CARD_FRONT = '/lanyard/kartu-depan.png';
@@ -31,9 +28,7 @@ export function LanyardHeroFallback() {
     >
       <span className="sr-only">Memuat tampilan utama...</span>
       <div className="absolute inset-0 z-0 overflow-hidden flex items-start justify-center lg:justify-end">
-        <div className="w-full h-full lg:w-[56%] xl:w-[52%] 2xl:w-[48%] lg:translate-x-4 xl:translate-x-8 flex items-center justify-center p-8">
-          <div aria-hidden="true" className="w-52 h-80 sm:w-64 sm:h-96 rounded-2xl bg-muted/30 motion-safe:animate-pulse border border-border/20" />
-        </div>
+        <div className="w-full h-full lg:w-[56%] xl:w-[52%] 2xl:w-[48%] lg:translate-x-4 xl:translate-x-8" />
       </div>
       <div className="relative z-10 mx-auto w-full max-w-7xl px-3 sm:px-6 md:px-8 lg:px-10 xl:px-12 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-8 lg:pb-0 flex flex-col justify-end lg:justify-center lg:min-h-screen pointer-events-none">
         <div className="pointer-events-auto max-w-xl mx-auto lg:mx-0 w-full space-y-4 sm:space-y-6 lg:space-y-5 xl:space-y-6 rounded-3xl border border-white/20 dark:border-white/10 bg-background/65 dark:bg-background/45 p-5 sm:p-8 lg:p-8 xl:p-10 2xl:p-12 shadow-2xl backdrop-blur-xl mt-[46vh] sm:mt-[36vh] md:mt-24 lg:mt-0 lg:max-w-md xl:max-w-xl 2xl:max-w-2xl">
@@ -51,6 +46,28 @@ export function LanyardHeroFallback() {
 }
 
 
+function probeImage(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+// Kartu Storage diprioritaskan, lalu aset lokal per-UUID, lalu desain default.
+async function resolveCardUrl(userId: string): Promise<string> {
+  const { data } = createClient().storage.from('lanyard-cards').getPublicUrl(`${userId}/front.png`);
+  const remoteUrl = `${data.publicUrl}?v=${Date.now()}`;
+  const localUrl = `/lanyard/user/${userId}.png`;
+  const [remoteOk, localOk] = await Promise.all([probeImage(remoteUrl), probeImage(localUrl)]);
+  if (remoteOk) return remoteUrl;
+  return localOk ? localUrl : DEFAULT_CARD_FRONT;
+}
+
+const BACK_CARD = '/lanyard/kartu-belakang.png';
+const LANYARD_STRAP = '/lanyard/lanyard.png';
+
 export function LanyardHero({
   orgName,
   currentUserId,
@@ -59,24 +76,36 @@ export function LanyardHero({
   currentUserId?: string | null;
 }) {
   const [userId, setUserId] = useState<string | null>(currentUserId || null);
-  const [frontCardUrl, setFrontCardUrl] = useState<string>(DEFAULT_CARD_FRONT);
-  const [cardRevision, setCardRevision] = useState(0);
+  // null = URL kartu belum final; kanvas 3D baru dipasang setelah final agar
+  // tidak ada pergantian default -> kartu profil. Komponen ini ssr:false,
+  // jadi localStorage aman dibaca saat render pertama.
+  const [frontCardUrl, setFrontCardUrl] = useState<string | null>(() => {
+    if (!currentUserId) return DEFAULT_CARD_FRONT;
+    return readCachedCard(currentUserId);
+  });
 
-  // Sinkronisasi status autentikasi user — skip Supabase client jika server sudah memberikan userId
+  // Sinkronisasi status autentikasi user — skip getUser jika server sudah memberikan userId
   useEffect(() => {
     if (currentUserId) {
       setUserId(currentUserId);
-      return;
     }
 
     let cancelled = false;
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!cancelled && user?.id) setUserId(user.id);
-    });
+    if (!currentUserId) {
+      supabase.auth.getUser().then(({ data: { user } }) => {
+        if (!cancelled && user?.id) setUserId(user.id);
+      });
+    }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!cancelled) setUserId(session?.user?.id || null);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (cancelled) return;
+      if (event === 'SIGNED_OUT') {
+        clearCachedCards();
+        setUserId(null);
+        return;
+      }
+      if (session?.user?.id) setUserId(session.user.id);
     });
 
     return () => {
@@ -85,87 +114,63 @@ export function LanyardHero({
     };
   }, [currentUserId]);
 
-  // Kartu hasil upload di Storage diprioritaskan. Jika belum ada, gunakan aset
-  // lokal per-UUID agar desain kartu yang telah disediakan untuk user tetap tampil.
+  // Tentukan URL kartu. Cache yang masih berlaku dipakai apa adanya; jika tidak
+  // ada (kunjungan pertama, kedaluwarsa, atau kartu diganti) resolusi dijalankan
+  // lalu hasilnya disimpan untuk kunjungan berikutnya.
+  const [cardRevision, setCardRevision] = useState(0);
   useEffect(() => {
     if (!userId) {
       setFrontCardUrl(DEFAULT_CARD_FRONT);
       return;
     }
 
+    const cached = readCachedCard(userId);
+    if (cached) {
+      setFrontCardUrl(cached);
+      return;
+    }
+
     let cancelled = false;
-    const supabase = createClient();
-    const { data } = supabase.storage.from('lanyard-cards').getPublicUrl(`${userId}/front.png`);
-    const candidateUrl = data.publicUrl;
-    const cacheBustedUrl = `${candidateUrl}?v=${Date.now()}`;
-    const loadFallback = () => {
-      const localCardUrl = `/lanyard/user/${userId}.png`;
-      const localImage = new Image();
-      localImage.src = localCardUrl;
-      localImage.onload = () => { if (!cancelled) setFrontCardUrl(localCardUrl); };
-      localImage.onerror = () => { if (!cancelled) setFrontCardUrl(DEFAULT_CARD_FRONT); };
-    };
-    const img = new Image();
-    img.src = cacheBustedUrl;
-    img.onload = () => { if (!cancelled) setFrontCardUrl(cacheBustedUrl); };
-    img.onerror = loadFallback;
+    void resolveCardUrl(userId).then((url) => {
+      if (cancelled) return;
+      writeCachedCard(userId, url);
+      setFrontCardUrl(url);
+    });
     return () => { cancelled = true; };
   }, [userId, cardRevision]);
 
   useEffect(() => {
-    const refresh = () => setCardRevision((revision) => revision + 1);
+    const refresh = () => {
+      clearCachedCards();
+      setCardRevision((revision) => revision + 1);
+    };
     window.addEventListener('lanyard-card-updated', refresh);
     return () => window.removeEventListener('lanyard-card-updated', refresh);
   }, []);
 
-  const [isIntersecting, setIsIntersecting] = useState(false);
-  const lanyardContainerRef = useRef<HTMLDivElement>(null);
-
+  // Hero ada di atas lipatan: mulai unduh chunk 3D (Rapier/drei) dan aset kartu
+  // segera, bukan menunggu IntersectionObserver.
   useEffect(() => {
-    if (!lanyardContainerRef.current) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setIsIntersecting(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          // Beri prioritas rendering UI & layout PWA terlebih dahulu sebelum memuat Rapier WASM dan 3D Canvas
-          if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-            (window as any).requestIdleCallback(
-              () => setIsIntersecting(true),
-              { timeout: 800 }
-            );
-          } else {
-            setTimeout(() => setIsIntersecting(true), 200);
-          }
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '120px' }
-    );
-    observer.observe(lanyardContainerRef.current);
-    return () => observer.disconnect();
+    void loadLanyard();
+    [BACK_CARD, LANYARD_STRAP].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
   }, []);
 
   return (
     <section className="relative -mt-[calc(4.25rem+env(safe-area-inset-top,0px))] min-h-[100dvh] lg:min-h-screen w-full overflow-x-clip flex flex-col justify-end lg:justify-center">
       {/* Background Lanyard Layer (Mundur 1 lapis ke belakang; di tablet landscape ke atas digeser ke area kanan agar seimbang dengan card kiri) */}
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-auto flex items-start justify-center lg:justify-end">
-        <div ref={lanyardContainerRef} className="w-full h-full lg:w-[56%] xl:w-[52%] 2xl:w-[48%] lg:translate-x-4 xl:translate-x-8 transition-all duration-300">
-          {isIntersecting ? (
+        <div className="w-full h-full lg:w-[56%] xl:w-[52%] 2xl:w-[48%] lg:translate-x-4 xl:translate-x-8">
+          {frontCardUrl && (
             <Lanyard
               position={[0, 0, 20]}
               gravity={[0, -40, 0]}
               frontImage={frontCardUrl}
-              backImage="/lanyard/kartu-belakang.png"
-              lanyardImage="/lanyard/lanyard.png"
-              className="w-full h-full"
-            />
-          ) : (
-          <div
-              className="h-full min-h-80 motion-safe:animate-pulse rounded-2xl bg-muted/30"
-              aria-hidden="true"
+              backImage={BACK_CARD}
+              lanyardImage={LANYARD_STRAP}
+              className="w-full h-full motion-safe:animate-lanyard-in"
             />
           )}
         </div>
